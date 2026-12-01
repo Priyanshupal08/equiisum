@@ -6,12 +6,20 @@ import { api } from '../api'
 export function Header() {
   const location = useLocation()
   const isHome = location.pathname === '/'
+  const [scrolled, setScrolled] = useState(false)
 
   const [systemState, setSystemState] = useState({
     status: 'checking',
     device: 'cpu',
     models_loaded: false,
   })
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   const checkHealth = async () => {
     try {
@@ -37,10 +45,10 @@ export function Header() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 h-20 z-50 transition-colors duration-300 ${
-        isHome
+      className={`fixed top-0 left-0 right-0 h-20 z-50 transition-[background-color,backdrop-filter,border-color,box-shadow] duration-300 ${
+        isHome && !scrolled
           ? 'bg-transparent text-dark'
-          : 'bg-[#fcfbf9]/95 backdrop-blur-md border-b border-[#e5e5e5] text-dark'
+          : 'bg-[#fcfbf9]/80 backdrop-blur-md border-b border-[#e5e5e5] text-dark shadow-sm'
       }`}
     >
       <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
