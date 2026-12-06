@@ -52,7 +52,7 @@ export const api = {
     return request(`/analyses${qStr ? `?${qStr}` : ''}`)
   },
   deleteAnalysis: (id) => request(`/analyses/${id}`, { method: 'DELETE' }),
-  exportUrl: (id, format = 'markdown') => `${API_ROOT}/analyses/${id}/export?format=${format}`,
+  exportUrl: (id, format = 'pdf') => `${API_ROOT}/analyses/${id}/export?format=${format}`,
 
   // Evaluation & Telemetry
   evaluate: (payload) =>

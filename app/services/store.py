@@ -280,3 +280,163 @@ class RunStore:
             ])
         return output.getvalue()
 
+    def export_pdf(self, run: RunResult) -> bytes:
+        """Render a clean, formatted PDF verification report for the given RunResult."""
+        from xml.sax.saxutils import escape
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import letter
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import inch
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+        buf = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buf,
+            pagesize=letter,
+            leftMargin=0.75 * inch,
+            rightMargin=0.75 * inch,
+            topMargin=0.75 * inch,
+            bottomMargin=0.75 * inch,
+        )
+        styles = getSampleStyleSheet()
+
+        h1_style = ParagraphStyle(
+            "EquiH1",
+            parent=styles["Heading1"],
+            fontName="Helvetica-Bold",
+            fontSize=17,
+            leading=21,
+            textColor=colors.HexColor("#1e1b4b"),
+            spaceAfter=6,
+        )
+        h2_style = ParagraphStyle(
+            "EquiH2",
+            parent=styles["Heading2"],
+            fontName="Helvetica-Bold",
+            fontSize=12.5,
+            leading=16,
+            textColor=colors.HexColor("#312e81"),
+            spaceBefore=12,
+            spaceAfter=6,
+        )
+        body_style = ParagraphStyle(
+            "EquiBody",
+            parent=styles["Normal"],
+            fontName="Helvetica",
+            fontSize=10,
+            leading=14,
+            textColor=colors.HexColor("#1f2937"),
+            spaceAfter=5,
+        )
+        meta_style = ParagraphStyle(
+            "EquiMeta",
+            parent=styles["Normal"],
+            fontName="Helvetica",
+            fontSize=9,
+            leading=13,
+            textColor=colors.HexColor("#4b5563"),
+            spaceAfter=4,
+        )
+        quote_style = ParagraphStyle(
+            "EquiQuote",
+            parent=styles["Normal"],
+            fontName="Helvetica-Oblique",
+            fontSize=9.5,
+            leading=13,
+            leftIndent=12,
+            textColor=colors.HexColor("#111827"),
+            spaceAfter=3,
+        )
+
+        story = []
+        story.append(Paragraph(f"EquiSumm Verified Analysis Report — {escape(str(run.run_id))}", h1_style))
+        story.append(
+            Paragraph(
+                f"<b>Decision:</b> {escape(str(run.decision))} &nbsp;|&nbsp; "
+                f"<b>Domain:</b> {escape(str(run.domain).capitalize())} &nbsp;|&nbsp; "
+                f"<b>Timestamp:</b> {escape(str(run.timestamp))}",
+                meta_style,
+            )
+        )
+        if run.decision_reason:
+            story.append(Paragraph(f"<b>Decision Reason:</b> {escape(run.decision_reason)}", body_style))
+        if run.rerank and run.rerank.why_not_first:
+            story.append(Paragraph(f"<b>Why Not Beam #0:</b> {escape(run.rerank.why_not_first)}", body_style))
+
+        story.append(Spacer(1, 6))
+        story.append(Paragraph("Verified Summary", h2_style))
+        if run.chosen_sentences:
+            for idx, sent in enumerate(run.chosen_sentences):
+                story.append(Paragraph(f"<b>{idx + 1}.</b> {escape(sent)}", body_style))
+        else:
+            story.append(Paragraph("No summary sentences selected (escalated for human review).", body_style))
+
+        chosen_rep = None
+        if run.chosen_cand_id is not None and run.chosen_cand_id < len(run.reports):
+            chosen_rep = run.reports[run.chosen_cand_id]
+
+        if chosen_rep and chosen_rep.nli:
+            story.append(Paragraph("Sentence-by-Sentence Verification & Evidence", h2_style))
+            for r in chosen_rep.nli:
+                s_idx = r.summary_sent_idx
+                sent_text = run.chosen_sentences[s_idx] if s_idx < len(run.chosen_sentences) else ""
+                story.append(Paragraph(f"<b>Claim {s_idx + 1}:</b> {escape(sent_text)}", quote_style))
+                story.append(
+                    Paragraph(
+                        f"NLI Label: <b>{escape(r.label.upper())}</b> "
+                        f"(Entailment: {r.entailment:.2f}, Neutral: {r.neutral:.2f}, Contradiction: {r.contradiction:.2f})",
+                        meta_style,
+                    )
+                )
+                for p_idx in (r.premise_sent_idxs or [])[:3]:
+                    if 0 <= p_idx < len(run.source_sentences):
+                        story.append(
+                            Paragraph(
+                                f"• Source [{p_idx + 1}]: {escape(run.source_sentences[p_idx])}",
+                                meta_style,
+                            )
+                        )
+                story.append(Spacer(1, 4))
+
+        if chosen_rep and chosen_rep.facts and chosen_rep.facts.issues:
+            story.append(Paragraph("Fact Issues Detected", h2_style))
+            for iss in chosen_rep.facts.issues:
+                kind_label = iss.kind.replace("_", " ").title()
+                story.append(
+                    Paragraph(
+                        f"• <b>{escape(kind_label)}</b> (Sentence {iss.summary_sent_idx + 1}): {escape(iss.detail)}",
+                        body_style,
+                    )
+                )
+
+        if run.rerank and run.rerank.scores:
+            story.append(Paragraph("Beam Candidates Quality Breakdown", h2_style))
+            rows = [["Candidate", "Logprob", "Entailment", "Num Prec", "Ent Prec", "Flagged", "Feasible", "Soft Score"]]
+            for sc in run.rerank.scores:
+                rows.append([
+                    f"#{sc.cand_id}",
+                    f"{sc.seq_logprob:.3f}",
+                    f"{sc.entailment_mean:.2f}",
+                    f"{sc.numeric_precision:.2f}",
+                    f"{sc.entity_precision:.2f}",
+                    str(sc.n_flagged),
+                    "Yes" if sc.is_feasible else "No",
+                    f"{sc.soft_score:.3f}",
+                ])
+            tbl = Table(rows, colWidths=[0.85 * inch, 0.85 * inch, 0.9 * inch, 0.85 * inch, 0.85 * inch, 0.75 * inch, 0.8 * inch, 0.9 * inch])
+            tbl.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e1b4b")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 8),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#d1d5db")),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f9fafb")]),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]))
+            story.append(tbl)
+
+        doc.build(story)
+        return buf.getvalue()
+

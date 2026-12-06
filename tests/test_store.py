@@ -77,6 +77,9 @@ def test_run_store_save_load(tmp_path):
     csv_data = store.export_csv(loaded)
     assert "candidate_id" in csv_data
 
+    pdf_bytes = store.export_pdf(loaded)
+    assert pdf_bytes.startswith(b"%PDF")
+
     runs = store.list_runs()
     assert any(r["run_id"] == "test_001" for r in runs)
 

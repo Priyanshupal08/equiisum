@@ -13,11 +13,13 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def clean_test_runs():
-    yield
-    time.sleep(0.5)
     store = RunStore()
+    pre_existing = {r["run_id"] for r in store.list_runs()}
+    yield
+    time.sleep(0.2)
     for run in store.list_runs():
-        store.delete_run(run["run_id"])
+        if run["run_id"] not in pre_existing:
+            store.delete_run(run["run_id"])
 
 
 
@@ -110,3 +112,42 @@ def test_api_settings():
     cfg = res.json()
     assert "n_candidates" in cfg
     assert "entailment_threshold" in cfg
+
+
+def test_api_export_pdf():
+    from equisumm_mvp.contracts import Candidate, CandidateAttention, CandidateReport, FactReport, NLIResult
+    from app.services.reranker import RerankResult, SoftScoreBreakdown
+    from app.services.store import RunResult
+
+    run = RunResult(
+        run_id="api_pdf_test",
+        timestamp="2026-12-06T12:00:00",
+        domain="financial",
+        text="Acme reported $1.2 billion in revenue.",
+        source_sentences=["Acme reported $1.2 billion in revenue."],
+        n_sentences=1,
+        n_truncated_sentences=0,
+        candidates=[Candidate(0, "Acme reported $1.2 billion in revenue.", [1, 2], -0.1)],
+        attentions=[CandidateAttention(0, ["Acme reported $1.2 billion in revenue."], [[1.0]], [0.1], [1.0])],
+        reports=[CandidateReport(0, [NLIResult(0, [0], 0.96, 0.03, 0.01, "entailment")], FactReport(1.0, 1.0, 1, 1, []))],
+        rerank=RerankResult(
+            0,
+            "ACCEPT",
+            "Passed all checks",
+            ["Acme reported $1.2 billion in revenue."],
+            "Acme reported $1.2 billion in revenue.",
+            [SoftScoreBreakdown(0, -0.1, 1.0, 0.96, 1.0, 1.0, 0.9, 0.97, True, 0, 0, [])],
+        ),
+        chosen_cand_id=0,
+        chosen_summary="Acme reported $1.2 billion in revenue.",
+        chosen_sentences=["Acme reported $1.2 billion in revenue."],
+        decision="ACCEPT",
+        decision_reason="Passed all checks",
+    )
+    RunStore().save_run(run)
+
+    res = client.get("/api/analyses/api_pdf_test/export?format=pdf")
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert 'filename="equisumm_report_api_pdf_test.pdf"' in res.headers["content-disposition"]
+    assert res.content.startswith(b"%PDF")

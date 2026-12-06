@@ -181,14 +181,14 @@ export function Report() {
           </div>
 
           {/* Export Menu */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <a
-              href={api.exportUrl(report.id, 'markdown')}
-              download
-              className="px-4 py-2 rounded-lg border border-neutral-300 bg-white text-xs font-mono uppercase tracking-wider text-neutral-800 hover:border-neutral-400 hover:shadow-sm transition-all flex items-center gap-1.5"
+              href={api.exportUrl(report.id, 'pdf')}
+              download={`equisumm_report_${report.id}.pdf`}
+              className="px-4 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-xs font-mono uppercase tracking-wider text-indigo-900 font-semibold hover:border-indigo-300 hover:shadow-sm transition-all flex items-center gap-1.5"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Markdown</span>
+              <span>PDF</span>
             </a>
             <a
               href={api.exportUrl(report.id, 'csv')}

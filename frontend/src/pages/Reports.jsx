@@ -172,9 +172,9 @@ export function Reports() {
                 {/* Actions */}
                 <div className="flex items-center gap-3 shrink-0">
                   <a
-                    href={api.exportUrl(r.id, 'markdown')}
-                    download
-                    title="Export Markdown"
+                    href={api.exportUrl(r.id, 'pdf')}
+                    download={`equisumm_report_${r.id}.pdf`}
+                    title="Export PDF"
                     className="p-2 border border-neutral-200 rounded-lg text-neutral-600 hover:text-dark hover:border-neutral-300 hover:bg-neutral-50 transition-colors"
                   >
                     <Download className="w-4 h-4" />

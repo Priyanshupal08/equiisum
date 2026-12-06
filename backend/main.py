@@ -16,7 +16,7 @@ os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 import torch
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.config import PROJECT_ROOT, get_config
@@ -386,10 +386,16 @@ def delete_analysis(analysis_id: str):
 
 
 @app.get("/api/analyses/{analysis_id}/export")
-def export_analysis(analysis_id: str, format: str = Query("markdown", pattern="^(json|md|markdown|csv)$")):
+def export_analysis(analysis_id: str, format: str = Query("pdf", pattern="^(json|md|markdown|csv|pdf)$")):
     run = get_run_or_404(analysis_id)
     store = RunStore()
     fmt = "markdown" if format in ("md", "markdown") else format
+    if fmt == "pdf":
+        return Response(
+            content=store.export_pdf(run),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="equisumm_report_{analysis_id}.pdf"'},
+        )
     if fmt == "json":
         return JSONResponse(to_report_contract(run), headers={"Content-Disposition": f'attachment; filename="equisumm_report_{analysis_id}.json"'})
     if fmt == "markdown":
