@@ -72,6 +72,9 @@ _HF_DIR = _BOOTSTRAP_CACHE_ROOT / "hf"
 _TORCH_DIR = _BOOTSTRAP_CACHE_ROOT / "torch"
 
 # Set environment variables for Hugging Face and PyTorch BEFORE any imports
+os.environ.setdefault("USE_TF", "0")
+os.environ.setdefault("USE_TORCH", "1")
+os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
 os.environ["HF_HOME"] = str(_HF_DIR)
 os.environ["HF_HUB_CACHE"] = str(_HF_DIR / "hub")
 os.environ["TORCH_HOME"] = str(_TORCH_DIR)

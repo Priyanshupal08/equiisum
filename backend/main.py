@@ -8,6 +8,11 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
+# Ensure transformers uses PyTorch only and skips broken TensorFlow/Protobuf auto-imports
+os.environ.setdefault("USE_TF", "0")
+os.environ.setdefault("USE_TORCH", "1")
+os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
+
 import torch
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware

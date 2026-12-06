@@ -13,6 +13,10 @@ if not _hf_home or _hf_home.upper().startswith("C:"):
     if (not _hf_home or _hf_home.upper().startswith("C:")) and os.environ.get("EQUISUMM_ALLOW_C_DRIVE", "").lower() not in ("1", "true", "yes"):
         raise ValueError(f"Hard constraint violation: HF_HOME must be set to non-C drive, got '{_hf_home}'")
 
+os.environ.setdefault("USE_TF", "0")
+os.environ.setdefault("USE_TORCH", "1")
+os.environ.setdefault("TRANSFORMERS_NO_TF", "1")
+
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 

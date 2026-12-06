@@ -113,8 +113,9 @@ The application runs as a decoupled React client and FastAPI backend:
 #### 1. Start the FastAPI Backend
 From the repository root:
 ```powershell
-python -m uvicorn backend.main:app --reload --port 8000
+python -m uvicorn backend.main:app --port 8000
 ```
+*(Optional auto-reload during development without scanning `node_modules`: `python -m uvicorn backend.main:app --reload --reload-dir backend --reload-dir app --reload-dir equisumm_mvp --port 8000`)*
 - API Base URL: `http://localhost:8000`
 - Interactive OpenAPI Docs: `http://localhost:8000/docs`
 
